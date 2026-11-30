@@ -67,14 +67,14 @@
     <div class="col-md-3">
         <div class="erp-kpi-card d-flex justify-content-between align-items-center">
             <div>
-                <div class="text-muted small fw-semibold">Tổng Quỹ lương cơ bản</div>
-                <div class="fs-4 fw-bold text-primary mt-1">{{ number_format($totalSalaryFund, 0, ',', '.') }} đ</div>
+                <div class="text-muted small fw-semibold">Hợp đồng Đang hiệu lực</div>
+                <div class="fs-3 fw-bold text-primary mt-1">{{ $activeContractsCount }}</div>
                 <div class="small text-muted mt-1">
-                    Định kỳ hàng tháng
+                    Tổng cộng {{ $totalContractsCount }} hợp đồng đã lập
                 </div>
             </div>
             <div class="erp-kpi-icon bg-success-subtle text-success">
-                <i class="bi bi-cash-coin"></i>
+                <i class="bi bi-file-earmark-check-fill"></i>
             </div>
         </div>
     </div>

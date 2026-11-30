@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initLeaveDaysCalculator();
     initDashboardCharts();
     initAutoDismissAlerts();
+    initElectronicSignaturePad();
 });
 
 /**
@@ -232,4 +233,138 @@ function initAutoDismissAlerts() {
             setTimeout(() => alert.remove(), 400);
         }, 5000);
     });
+}
+
+/**
+ * 8. Bảng vẽ Chữ ký Điện tử (Signature Pad Canvas) cho Hợp đồng Điện tử & Đơn OT Điện tử
+ */
+function initElectronicSignaturePad() {
+    const canvas = document.getElementById('erpSignatureCanvas');
+    if (!canvas) return;
+
+    const ctx = canvas.getContext('2d');
+    const clearBtn = document.getElementById('erpClearSignatureBtn');
+    const autoSignBtn = document.getElementById('erpAutoSignatureBtn');
+    const hiddenInput = document.getElementById('erpSignatureDataInput');
+    const signerNameInput = document.getElementById('erpSignerNameInput');
+    const signForm = document.getElementById('erpSignatureForm');
+
+    let isDrawing = false;
+    let hasSignature = false;
+
+    const setupCanvas = () => {
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = rect.width > 0 ? rect.width : 460;
+        canvas.height = 170;
+        ctx.strokeStyle = '#004f90';
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+    };
+
+    setupCanvas();
+
+    const modalEl = document.getElementById('erpSignModal');
+    if (modalEl) {
+        modalEl.addEventListener('shown.bs.modal', setupCanvas);
+    }
+
+    // Nút mở modal ký số: truyền role/party và tên người ký mặc định
+    document.querySelectorAll('.erp-open-sign-modal').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const targetRole = btn.dataset.role || '';
+            const defaultSigner = btn.dataset.signer || '';
+            const modalTitle = btn.dataset.title || 'Ký số xác nhận văn bản điện tử';
+
+            const roleInput = document.getElementById('erpSignRoleInput');
+            if (roleInput) roleInput.value = targetRole;
+            if (signerNameInput) signerNameInput.value = defaultSigner;
+
+            const titleEl = document.getElementById('erpSignModalTitle');
+            if (titleEl) titleEl.textContent = modalTitle;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            hasSignature = false;
+        });
+    });
+
+    const getPos = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return {
+            x: clientX - rect.left,
+            y: clientY - rect.top
+        };
+    };
+
+    const startDraw = (e) => {
+        isDrawing = true;
+        hasSignature = true;
+        const pos = getPos(e);
+        ctx.beginPath();
+        ctx.moveTo(pos.x, pos.y);
+    };
+
+    const draw = (e) => {
+        if (!isDrawing) return;
+        if (e.cancelable) e.preventDefault();
+        const pos = getPos(e);
+        ctx.lineTo(pos.x, pos.y);
+        ctx.stroke();
+    };
+
+    const stopDraw = () => {
+        isDrawing = false;
+    };
+
+    canvas.addEventListener('mousedown', startDraw);
+    canvas.addEventListener('mousemove', draw);
+    window.addEventListener('mouseup', stopDraw);
+
+    canvas.addEventListener('touchstart', startDraw, { passive: false });
+    canvas.addEventListener('touchmove', draw, { passive: false });
+    window.addEventListener('touchend', stopDraw);
+
+    if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            hasSignature = false;
+            if (hiddenInput) hiddenInput.value = '';
+        });
+    }
+
+    if (autoSignBtn) {
+        autoSignBtn.addEventListener('click', () => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const nameText = (signerNameInput && signerNameInput.value.trim()) ? signerNameInput.value.trim() : 'Đã ký điện tử';
+            ctx.save();
+            ctx.font = 'italic bold 30px "Times New Roman", Georgia, serif';
+            ctx.fillStyle = '#004f90';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.transform(1, -0.08, -0.15, 1, 0, 0);
+            ctx.fillText(nameText, canvas.width / 2, canvas.height / 2 + 12);
+
+            ctx.beginPath();
+            ctx.moveTo(canvas.width / 2 - 80, canvas.height / 2 + 30);
+            ctx.quadraticCurveTo(canvas.width / 2, canvas.height / 2 + 15, canvas.width / 2 + 95, canvas.height / 2 + 26);
+            ctx.strokeStyle = '#004f90';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.restore();
+            hasSignature = true;
+        });
+    }
+
+    if (signForm) {
+        signForm.addEventListener('submit', (e) => {
+            if (!hasSignature) {
+                if (autoSignBtn) autoSignBtn.click();
+            }
+            if (hiddenInput) {
+                hiddenInput.value = canvas.toDataURL('image/png');
+            }
+        });
+    }
 }

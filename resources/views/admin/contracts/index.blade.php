@@ -9,11 +9,6 @@
 
 <!-- Thanh Bộ lọc 1 hàng ngang -->
 <form action="{{ route('admin.contracts.index') }}" method="GET" class="erp-toolbar">
-    <div class="erp-filter-tag">
-        <i class="bi bi-funnel-fill"></i>
-        <span>Bộ lọc</span>
-    </div>
-
     <div class="erp-input-search">
         <i class="bi bi-search"></i>
         <input type="text" name="keyword" value="{{ request('keyword') }}" placeholder="Tìm Số HĐ, Mã NV hoặc Tên NV...">
@@ -81,14 +76,19 @@
                         </td>
                         <td class="pe-4">
                             <div class="erp-action-cell">
-                                <a href="{{ route('admin.contracts.edit', $contract->id) }}" class="erp-btn-detail">
-                                    Chi tiết
+                                <a href="{{ route('admin.contracts.show', $contract->id) }}" class="erp-btn-detail">
+                                    Bản điện tử
                                 </a>
                                 <div class="dropdown">
                                     <button class="erp-btn-dots" type="button" data-bs-toggle="dropdown" aria-expanded="false">
                                         <i class="bi bi-three-dots-vertical"></i>
                                     </button>
                                     <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
+                                        <li>
+                                            <a class="dropdown-item small" href="{{ route('admin.contracts.show', $contract->id) }}">
+                                                <i class="bi bi-file-earmark-richtext text-success me-2"></i>Xem Bản điện tử & Ký số
+                                            </a>
+                                        </li>
                                         <li>
                                             <a class="dropdown-item small" href="{{ route('admin.contracts.edit', $contract->id) }}">
                                                 <i class="bi bi-pencil-square text-primary me-2"></i>Chỉnh sửa hợp đồng

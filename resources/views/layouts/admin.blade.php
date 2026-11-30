@@ -12,7 +12,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <!-- CSS tách riêng trong thư mục css -->
-    <link href="{{ asset('css/admin.css') }}?v=2" rel="stylesheet">
+    <link href="{{ asset('css/admin.css') }}?v=3" rel="stylesheet">
 </head>
 
 <body class="erp-body">
@@ -21,6 +21,7 @@
         $isEmpRoute = request()->routeIs('admin.employees.*');
         $isContractRoute = request()->routeIs('admin.contracts.*');
         $isLeaveRoute = request()->routeIs('admin.leave-requests.*');
+        $isOtRoute = request()->routeIs('admin.overtime-requests.*');
         $isAttendanceRoute = request()->routeIs('admin.attendances.*');
         $pendingBadgeCount = \App\Models\LeaveRequest::where('status', 'pending')->count();
     @endphp
@@ -35,7 +36,7 @@
                         <i class="bi bi-layers-half"></i>
                     </div>
                     <div class="erp-brand-text">
-                        <span class="erp-brand-title">VNSKY</span>
+                        <span class="erp-brand-title">HR</span>
                         <span class="erp-brand-subtitle">Hành chính - Nhân sự</span>
                     </div>
                 </a>
@@ -163,7 +164,30 @@
                     </ul>
                 </div>
 
-                <!-- 6. Theo dõi Bảng Chấm công -->
+                <!-- 6. Quản lý Đơn tăng ca / OT Điện tử -->
+                <div class="erp-nav-group {{ $isOtRoute ? 'open' : '' }}">
+                    <button type="button" class="erp-nav-parent {{ $isOtRoute ? 'active' : '' }}">
+                        <span class="erp-nav-label">
+                            <i class="bi bi-stopwatch-fill erp-nav-icon"></i>
+                            <span class="erp-nav-text">Quản lý Đơn tăng ca (OT)</span>
+                        </span>
+                        <i class="bi bi-chevron-down erp-nav-arrow"></i>
+                    </button>
+                    <ul class="erp-submenu">
+                        <li>
+                            <a href="{{ route('admin.overtime-requests.index') }}" class="erp-submenu-link {{ request()->routeIs('admin.overtime-requests.index') ? 'active' : '' }}">
+                                <span>Danh sách tờ trình OT</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ route('admin.overtime-requests.create') }}" class="erp-submenu-link {{ request()->routeIs('admin.overtime-requests.create') ? 'active' : '' }}">
+                                <span>Trình đơn đăng ký OT</span>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
+
+                <!-- 7. Theo dõi Bảng Chấm công -->
                 <div class="erp-nav-group {{ $isAttendanceRoute ? 'open' : '' }}">
                     <button type="button" class="erp-nav-parent {{ $isAttendanceRoute ? 'active' : '' }}">
                         <span class="erp-nav-label">
@@ -249,7 +273,7 @@
     <!-- Thư viện Bootstrap JS, Chart.js & File JS riêng -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-    <script src="{{ asset('js/admin.js') }}"></script>
+    <script src="{{ asset('js/admin.js') }}?v=3"></script>
 </body>
 
 </html>

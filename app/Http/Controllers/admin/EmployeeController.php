@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Contract;
 use App\Models\Department;
 use App\Models\Employee;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -55,7 +57,7 @@ class EmployeeController extends Controller
     {
         $departments = Department::where('is_active', true)->orderBy('name')->get();
 
-        $nextNumber = Employee::count() + 1;
+        $nextNumber = Employee::withTrashed()->count() + 1;
         $suggestedCode = 'NV' . str_pad((string) $nextNumber, 3, '0', STR_PAD_LEFT);
 
         return view('admin.employees.create', compact('departments', 'suggestedCode'));
@@ -114,15 +116,23 @@ class EmployeeController extends Controller
             $validated['avatar'] = 'uploads/employees/' . $filename;
         }
 
-        Employee::create($validated);
+        $employee = Employee::create($validated);
+
+        // Tự động khởi tạo Hợp đồng Lao động đầu tiên ngay khi tiếp nhận nhân sự mới
+        $this->createInitialContractForEmployee($employee);
 
         return redirect()
             ->route('admin.employees.index')
-            ->with('success', 'Đã tiếp nhận hồ sơ nhân sự "' . $validated['full_name'] . '" (' . $validated['employee_code'] . ') thành công!');
+            ->with('success', 'Đã tiếp nhận hồ sơ nhân sự "' . $validated['full_name'] . '" (' . $validated['employee_code'] . ') và tự động lập hợp đồng lao động đầu tiên!');
     }
 
     public function show(Employee $employee)
     {
+        // Nếu nhân sự cũ chưa có bản ghi hợp đồng nào thì tự động đồng bộ tạo hợp đồng ban đầu
+        if ($employee->contracts()->count() === 0) {
+            $this->createInitialContractForEmployee($employee);
+        }
+
         $employee->load([
             'department',
             'contracts' => fn ($q) => $q->latest(),
@@ -213,17 +223,14 @@ class EmployeeController extends Controller
 
     public function destroy(Employee $employee)
     {
-        if ($employee->avatar && File::exists(public_path($employee->avatar))) {
-            File::delete(public_path($employee->avatar));
-        }
-
+        // Xóa mềm (SoftDelete): Chỉ ẩn khỏi giao diện và giữ nguyên hồ sơ + ảnh thẻ trong Database
         $fullName = $employee->full_name;
         $code = $employee->employee_code;
         $employee->delete();
 
         return redirect()
             ->route('admin.employees.index')
-            ->with('success', 'Đã xóa hồ sơ nhân sự "' . $fullName . '" (' . $code . ') khỏi hệ thống!');
+            ->with('success', 'Đã xóa hồ sơ nhân sự "' . $fullName . '" (' . $code . ') khỏi danh sách hiển thị!');
     }
 
     private function generateUniqueSlug(string $text, ?int $ignoreId = null): string
@@ -233,7 +240,7 @@ class EmployeeController extends Controller
         $counter = 1;
 
         while (
-            Employee::where('slug', $slug)
+            Employee::withTrashed()->where('slug', $slug)
                 ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
                 ->exists()
         ) {
@@ -241,5 +248,40 @@ class EmployeeController extends Controller
         }
 
         return $slug;
+    }
+
+    /**
+     * Tự động khởi tạo bản ghi Hợp đồng đầu tiên từ thông tin Tiếp nhận Nhân sự
+     */
+    private function createInitialContractForEmployee(Employee $employee): Contract
+    {
+        $startDate = $employee->hire_date ? Carbon::parse($employee->hire_date) : now();
+        $endDate = match ($employee->contract_type) {
+            'Thử việc 2 tháng' => $startDate->copy()->addMonths(2),
+            'Hợp đồng 1 năm' => $startDate->copy()->addYear(),
+            'Hợp đồng 3 năm' => $startDate->copy()->addYears(3),
+            default => null, // Không xác định thời hạn
+        };
+
+        $nextNumber = Contract::withTrashed()->count() + 1;
+        $contractCode = 'HD-' . $startDate->format('Y') . '-' . str_pad((string) $nextNumber, 3, '0', STR_PAD_LEFT);
+        while (Contract::withTrashed()->where('contract_code', $contractCode)->exists()) {
+            $nextNumber++;
+            $contractCode = 'HD-' . $startDate->format('Y') . '-' . str_pad((string) $nextNumber, 3, '0', STR_PAD_LEFT);
+        }
+
+        $contractStatus = $employee->status === 'resigned' ? 'terminated' : 'active';
+
+        return Contract::create([
+            'employee_id' => $employee->id,
+            'contract_code' => $contractCode,
+            'contract_type' => $employee->contract_type ?: 'Hợp đồng 1 năm',
+            'base_salary' => $employee->base_salary ?? 0,
+            'start_date' => $startDate->toDateString(),
+            'end_date' => $endDate ? $endDate->toDateString() : null,
+            'status' => $contractStatus,
+            'terminated_at' => $contractStatus === 'terminated' ? now()->toDateString() : null,
+            'notes' => 'Hợp đồng khởi tạo tự động khi tiếp nhận hồ sơ nhân sự.',
+        ]);
     }
 }

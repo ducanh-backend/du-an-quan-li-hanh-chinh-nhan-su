@@ -5,15 +5,35 @@
 @section('breadcrumb_current', 'Bảng công hàng ngày')
 
 @section('content')
-<h1 class="erp-page-title">Bảng theo dõi chấm công hàng ngày</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+    <h1 class="erp-page-title mb-0">Bảng theo dõi chấm công hàng ngày</h1>
+
+    <!-- Cụm chọn Tháng + Năm + Nút Xuất Excel (.xlsx) gọn đẹp -->
+    <form action="{{ route('admin.attendances.export') }}" method="GET" class="d-flex align-items-center gap-2">
+        <select name="month" class="erp-select" style="min-width: 115px;">
+            @for($m = 1; $m <= 12; $m++)
+                <option value="{{ $m }}" {{ (int) request('month', date('n')) === $m ? 'selected' : '' }}>
+                    Tháng {{ sprintf('%02d', $m) }}
+                </option>
+            @endfor
+        </select>
+
+        <select name="year" class="erp-select" style="min-width: 110px;">
+            @for($y = (int) date('Y') - 2; $y <= (int) date('Y') + 1; $y++)
+                <option value="{{ $y }}" {{ (int) request('year', date('Y')) === $y ? 'selected' : '' }}>
+                    Năm {{ $y }}
+                </option>
+            @endfor
+        </select>
+
+        <button type="submit" class="btn btn-sm btn-success fw-semibold px-3 py-2 d-inline-flex align-items-center gap-1" style="border-radius: 6px;">
+            <i class="bi bi-file-earmark-excel-fill"></i> Xuất Excel
+        </button>
+    </form>
+</div>
 
 <!-- Thanh Bộ lọc 1 hàng ngang -->
 <form action="{{ route('admin.attendances.index') }}" method="GET" class="erp-toolbar">
-    <div class="erp-filter-tag">
-        <i class="bi bi-funnel-fill"></i>
-        <span>Bộ lọc</span>
-    </div>
-
     <div class="erp-input-search">
         <i class="bi bi-search"></i>
         <input type="text" name="keyword" value="{{ request('keyword') }}" placeholder="Tìm Mã NV hoặc Họ tên...">
@@ -89,7 +109,7 @@
                         </td>
                         <td class="pe-4">
                             <div class="erp-action-cell">
-                                <form action="{{ route('admin.attendances.destroy', $att->id) }}" method="POST" onsubmit="return confirm('Xóa bản ghi chấm công này?');">
+                                <form action="{{ route('admin.attendances.destroy', $att->id) }}" method="POST" onsubmit="return confirm('Xóa bản ghi chấm công này khỏi danh sách hiển thị?');">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="erp-btn-detail text-danger">Xóa</button>

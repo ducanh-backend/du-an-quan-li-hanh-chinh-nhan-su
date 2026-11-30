@@ -81,7 +81,7 @@
 
                         <div class="col-md-6">
                             <label class="form-label fw-semibold">Email công việc <span class="text-danger">*</span></label>
-                            <input type="email" name="email" value="{{ old('email') }}" class="form-control @error('email') is-invalid @enderror" placeholder="VD: anhttm@vnsky.vn" required>
+                            <input type="email" name="email" value="{{ old('email') }}" class="form-control @error('email') is-invalid @enderror" placeholder="VD: anhttm@hr.vn" required>
                             @error('email')
                                 <div class="invalid-feedback">{{ $message }}</div>
                             @enderror

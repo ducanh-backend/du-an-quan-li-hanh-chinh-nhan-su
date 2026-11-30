@@ -118,7 +118,7 @@
                                 <td>{{ optional($contract->start_date)->format('d/m/Y') }} &rarr; {{ $contract->end_date ? $contract->end_date->format('d/m/Y') : 'Vô thời hạn' }}</td>
                                 <td><span class="badge bg-{{ $contract->status_badge }}">{{ $contract->status_label }}</span></td>
                                 <td class="text-end pe-3">
-                                    <a href="{{ route('admin.contracts.edit', $contract->id) }}" class="erp-btn-detail">Chi tiết</a>
+                                    <a href="{{ route('admin.contracts.show', $contract->id) }}" class="erp-btn-detail">Bản điện tử</a>
                                 </td>
                             </tr>
                         @empty

@@ -21,6 +21,7 @@ return new class extends Migration
             $table->text('description')->nullable();         // Mô tả chức năng, nhiệm vụ
             $table->boolean('is_active')->default(true);     // Trạng thái hoạt động (1: Đang hoạt động, 0: Tạm ngưng)
             $table->timestamps();
+            $table->softDeletes();                           // Xóa mềm (Chỉ ẩn trên giao diện, giữ trong CSDL)
         });
     }
 

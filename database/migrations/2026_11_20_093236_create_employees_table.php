@@ -34,6 +34,7 @@ return new class extends Migration
             $table->unsignedInteger('views')->default(0);             // Lượt xem hồ sơ
             $table->text('notes')->nullable();                        // Ghi chú / Đánh giá hành chính
             $table->timestamps();
+            $table->softDeletes();                                    // Xóa mềm (Chỉ ẩn trên giao diện, giữ trong CSDL)
         });
     }
 

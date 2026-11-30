@@ -24,6 +24,7 @@ return new class extends Migration
             $table->text('termination_reason')->nullable();           // Lý do chấm dứt hợp đồng / nghỉ việc
             $table->text('notes')->nullable();                        // Ghi chú điều khoản
             $table->timestamps();
+            $table->softDeletes();                                    // Xóa mềm (Chỉ ẩn trên giao diện, giữ trong CSDL)
         });
     }
 

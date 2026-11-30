@@ -15,6 +15,34 @@ class ContractController extends Controller
      */
     public function index(Request $request)
     {
+        // Tự động đồng bộ tạo hợp đồng ban đầu cho các nhân sự đã có từ trước nhưng chưa có bản ghi hợp đồng
+        $employeesWithoutContracts = Employee::doesntHave('contracts')->get();
+        foreach ($employeesWithoutContracts as $emp) {
+            $startDate = $emp->hire_date ? \Carbon\Carbon::parse($emp->hire_date) : now();
+            $endDate = match ($emp->contract_type) {
+                'Thử việc 2 tháng' => $startDate->copy()->addMonths(2),
+                'Hợp đồng 1 năm' => $startDate->copy()->addYear(),
+                'Hợp đồng 3 năm' => $startDate->copy()->addYears(3),
+                default => null,
+            };
+            $nextNumber = Contract::withTrashed()->count() + 1;
+            $code = 'HD-' . $startDate->format('Y') . '-' . str_pad((string) $nextNumber, 3, '0', STR_PAD_LEFT);
+            while (Contract::withTrashed()->where('contract_code', $code)->exists()) {
+                $nextNumber++;
+                $code = 'HD-' . $startDate->format('Y') . '-' . str_pad((string) $nextNumber, 3, '0', STR_PAD_LEFT);
+            }
+            Contract::create([
+                'employee_id' => $emp->id,
+                'contract_code' => $code,
+                'contract_type' => $emp->contract_type ?: 'Hợp đồng 1 năm',
+                'base_salary' => $emp->base_salary ?? 0,
+                'start_date' => $startDate->toDateString(),
+                'end_date' => $endDate ? $endDate->toDateString() : null,
+                'status' => $emp->status === 'resigned' ? 'terminated' : 'active',
+                'notes' => 'Hợp đồng đồng bộ tự động từ hồ sơ nhân sự.',
+            ]);
+        }
+
         $query = Contract::with(['employee.department']);
 
         if ($request->filled('keyword')) {
@@ -53,6 +81,49 @@ class ContractController extends Controller
     }
 
     /**
+     * Xem Bản Hợp đồng Lao động Điện tử A4 (e-Contract) & Ký điện tử 2 bên
+     */
+    public function show(Contract $contract)
+    {
+        $contract->load('employee.department');
+
+        return view('admin.contracts.show', compact('contract'));
+    }
+
+    /**
+     * Xử lý Ký điện tử (E-Signature) lên Hợp đồng Lao động cho Bên A (Công ty/HCNS) hoặc Bên B (Người lao động)
+     */
+    public function sign(Request $request, Contract $contract)
+    {
+        $validated = $request->validate([
+            'party' => ['required', Rule::in(['employer', 'employee'])],
+            'signer_name' => ['nullable', 'string', 'max:120'],
+            'signature_data' => ['required', 'string'],
+        ], [
+            'signature_data.required' => 'Vui lòng ký vào bảng chữ ký điện tử trước khi xác nhận.',
+        ]);
+
+        if ($validated['party'] === 'employer') {
+            $contract->update([
+                'employer_signer_name' => $validated['signer_name'] ?: 'Trưởng phòng Hành chính - Nhân sự',
+                'employer_signature' => $validated['signature_data'],
+                'employer_signed_at' => now(),
+            ]);
+            $msg = 'Đại diện Phòng Hành chính - Nhân sự (Bên A) đã ký số và đóng dấu hợp đồng thành công!';
+        } else {
+            $contract->update([
+                'employee_signature' => $validated['signature_data'],
+                'employee_signed_at' => now(),
+            ]);
+            $msg = 'Người lao động (Bên B) đã ký điện tử lên hợp đồng thành công!';
+        }
+
+        return redirect()
+            ->route('admin.contracts.show', $contract->id)
+            ->with('success', $msg);
+    }
+
+    /**
      * Form ký Hợp đồng Lao động mới
      */
     public function create(Request $request)
@@ -60,7 +131,7 @@ class ContractController extends Controller
         $employees = Employee::with('department')->orderBy('full_name')->get();
         $selectedEmployeeId = $request->query('employee_id');
 
-        $nextNumber = Contract::count() + 1;
+        $nextNumber = Contract::withTrashed()->count() + 1;
         $suggestedCode = 'HD-' . date('Y') . '-' . str_pad((string) $nextNumber, 3, '0', STR_PAD_LEFT);
 
         return view('admin.contracts.create', compact('employees', 'selectedEmployeeId', 'suggestedCode'));
@@ -91,9 +162,15 @@ class ContractController extends Controller
         ]);
 
         $validated['contract_code'] = strtoupper(trim($validated['contract_code']));
+
+        if ($validated['status'] === 'active') {
+            Contract::where('employee_id', $validated['employee_id'])
+                ->where('status', 'active')
+                ->update(['status' => 'expired']);
+        }
+
         $contract = Contract::create($validated);
 
-        // Đồng bộ loại hợp đồng, mức lương & trạng thái sang hồ sơ nhân sự
         $employee = Employee::find($validated['employee_id']);
         if ($employee) {
             if ($validated['status'] === 'active') {
@@ -109,8 +186,8 @@ class ContractController extends Controller
         }
 
         return redirect()
-            ->route('admin.contracts.index')
-            ->with('success', 'Đã ký hợp đồng "' . $contract->contract_code . '" thành công và đồng bộ hồ sơ nhân sự!');
+            ->route('admin.contracts.show', $contract->id)
+            ->with('success', 'Đã khởi tạo hợp đồng điện tử "' . $contract->contract_code . '". Vui lòng kiểm tra văn bản và thực hiện ký số!');
     }
 
     /**
@@ -158,7 +235,6 @@ class ContractController extends Controller
 
         $contract->update($validated);
 
-        // Nếu hợp đồng chuyển sang Đã chấm dứt -> Tự động chuyển trạng thái nhân viên sang Đã nghỉ việc
         $employee = Employee::find($validated['employee_id']);
         if ($employee) {
             if ($validated['status'] === 'terminated') {
@@ -174,7 +250,7 @@ class ContractController extends Controller
         }
 
         return redirect()
-            ->route('admin.contracts.index')
+            ->route('admin.contracts.show', $contract->id)
             ->with('success', 'Đã cập nhật hợp đồng "' . $contract->contract_code . '" thành công!');
     }
 
@@ -201,7 +277,7 @@ class ContractController extends Controller
     }
 
     /**
-     * Xóa Hợp đồng
+     * Xóa mềm Hợp đồng
      */
     public function destroy(Contract $contract)
     {
@@ -210,6 +286,6 @@ class ContractController extends Controller
 
         return redirect()
             ->route('admin.contracts.index')
-            ->with('success', 'Đã xóa hợp đồng "' . $code . '" khỏi hệ thống!');
+            ->with('success', 'Đã xóa hợp đồng "' . $code . '" khỏi danh sách hiển thị!');
     }
 }

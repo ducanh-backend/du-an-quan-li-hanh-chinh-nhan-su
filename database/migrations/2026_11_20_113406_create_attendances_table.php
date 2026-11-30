@@ -21,6 +21,7 @@ return new class extends Migration
             $table->string('status', 30)->default('present');         // present (Đúng giờ) | late (Đi muộn) | on_leave (Nghỉ có phép) | absent (Vắng mặt)
             $table->string('note', 255)->nullable();                  // Ghi chú chấm công
             $table->timestamps();
+            $table->softDeletes();                                    // Xóa mềm (Chỉ ẩn trên giao diện, giữ trong CSDL)
 
             $table->unique(['employee_id', 'work_date']);
         });

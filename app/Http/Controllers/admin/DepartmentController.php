@@ -141,7 +141,7 @@ class DepartmentController extends Controller
         $counter = 1;
 
         while (
-            Department::where('slug', $slug)
+            Department::withTrashed()->where('slug', $slug)
                 ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
                 ->exists()
         ) {

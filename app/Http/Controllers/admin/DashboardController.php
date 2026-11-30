@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Contract;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
@@ -22,7 +23,9 @@ class DashboardController extends Controller
         $probationEmployees = Employee::where('status', 'probation')->count();
         $onLeaveEmployees = Employee::where('status', 'on_leave')->count();
         $resignedEmployees = Employee::where('status', 'resigned')->count();
-        $totalSalaryFund = Employee::whereIn('status', ['active', 'probation'])->sum('base_salary');
+
+        $activeContractsCount = Contract::where('status', 'active')->count();
+        $totalContractsCount = Contract::count();
 
         $pendingLeavesCount = LeaveRequest::where('status', 'pending')->count();
         $totalLeavesCount = LeaveRequest::count();
@@ -59,7 +62,8 @@ class DashboardController extends Controller
             'probationEmployees',
             'onLeaveEmployees',
             'resignedEmployees',
-            'totalSalaryFund',
+            'activeContractsCount',
+            'totalContractsCount',
             'pendingLeavesCount',
             'totalLeavesCount',
             'departments',

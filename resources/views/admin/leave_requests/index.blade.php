@@ -9,11 +9,6 @@
 
 <!-- Thanh Bộ lọc 1 hàng ngang -->
 <form action="{{ route('admin.leave-requests.index') }}" method="GET" class="erp-toolbar">
-    <div class="erp-filter-tag">
-        <i class="bi bi-funnel-fill"></i>
-        <span>Bộ lọc</span>
-    </div>
-
     <div class="erp-input-search">
         <i class="bi bi-search"></i>
         <input type="text" name="keyword" value="{{ request('keyword') }}" placeholder="Tìm theo Mã NV, Họ tên hoặc Lý do...">

@@ -23,6 +23,7 @@ return new class extends Migration
             $table->string('status', 30)->default('pending');            // pending | approved | rejected
             $table->text('admin_note')->nullable();                      // Ý kiến phê duyệt của Phòng Hành chính
             $table->timestamps();
+            $table->softDeletes();                                       // Xóa mềm (Chỉ ẩn trên giao diện, giữ trong CSDL)
         });
     }
 

@@ -4,9 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Contract extends Model
 {
+    use SoftDeletes;
+
     protected $table = 'contracts';
 
     protected $fillable = [
@@ -20,18 +23,22 @@ class Contract extends Model
         'terminated_at',
         'termination_reason',
         'notes',
+        'employee_signature',
+        'employee_signed_at',
+        'employer_signer_name',
+        'employer_signature',
+        'employer_signed_at',
     ];
 
     protected $casts = [
         'start_date' => 'date',
         'end_date' => 'date',
         'terminated_at' => 'date',
+        'employee_signed_at' => 'datetime',
+        'employer_signed_at' => 'datetime',
         'base_salary' => 'decimal:0',
     ];
 
-    /**
-     * Các loại hợp đồng lao động chuẩn doanh nghiệp
-     */
     public const CONTRACT_TYPES = [
         'Thử việc 2 tháng',
         'Hợp đồng 1 năm',
@@ -39,27 +46,18 @@ class Contract extends Model
         'Không xác định thời hạn',
     ];
 
-    /**
-     * Nhãn trạng thái hợp đồng tiếng Việt
-     */
     public const STATUS_LABELS = [
         'active' => 'Đang hiệu lực',
         'expired' => 'Đã hết hạn',
         'terminated' => 'Đã chấm dứt (Nghỉ việc)',
     ];
 
-    /**
-     * Màu sắc badge Bootstrap tương ứng
-     */
     public const STATUS_BADGES = [
         'active' => 'success',
         'expired' => 'warning text-dark',
         'terminated' => 'danger',
     ];
 
-    /**
-     * Quan hệ Nhiều-1: Mỗi hợp đồng thuộc về một nhân viên
-     */
     public function employee(): BelongsTo
     {
         return $this->belongsTo(Employee::class, 'employee_id');
