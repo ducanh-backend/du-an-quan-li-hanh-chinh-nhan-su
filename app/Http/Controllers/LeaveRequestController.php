@@ -6,6 +6,7 @@ use App\Models\Employee;
 use App\Models\LeaveRequest;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 
 class LeaveRequestController extends Controller
@@ -16,6 +17,12 @@ class LeaveRequestController extends Controller
     public function index(Request $request)
     {
         $query = LeaveRequest::with(['employee.department']);
+        $user = Auth::user();
+        $managerDeptId = $user->isManager() ? ($user->employee?->department_id ?: -1) : null;
+
+        if ($managerDeptId !== null) {
+            $query->whereHas('employee', fn ($q) => $q->where('department_id', $managerDeptId));
+        }
 
         if ($request->filled('keyword')) {
             $keyword = trim($request->keyword);
@@ -52,11 +59,17 @@ class LeaveRequestController extends Controller
 
         $perPage = in_array((int) $request->per_page, [10, 20, 50], true) ? (int) $request->per_page : 10;
         $leaveRequests = $query->latest()->paginate($perPage)->withQueryString();
-        $employees = Employee::orderBy('full_name')->get();
+        $employees = $managerDeptId !== null
+            ? Employee::where('department_id', $managerDeptId)->orderBy('full_name')->get()
+            : Employee::orderBy('full_name')->get();
 
-        $pendingCount = LeaveRequest::where('status', 'pending')->count();
-        $approvedCount = LeaveRequest::where('status', 'approved')->count();
-        $rejectedCount = LeaveRequest::where('status', 'rejected')->count();
+        $countBase = LeaveRequest::query();
+        if ($managerDeptId !== null) {
+            $countBase->whereHas('employee', fn ($q) => $q->where('department_id', $managerDeptId));
+        }
+        $pendingCount = (clone $countBase)->where('status', 'pending')->count();
+        $approvedCount = (clone $countBase)->where('status', 'approved')->count();
+        $rejectedCount = (clone $countBase)->where('status', 'rejected')->count();
 
         return view('admin.leave_requests.index', compact(
             'leaveRequests',
@@ -80,6 +93,7 @@ class LeaveRequestController extends Controller
         $validated = $request->validate([
             'employee_id' => ['required', 'exists:employees,id'],
             'leave_type' => ['required', 'string', 'max:100'],
+            'leave_session' => ['nullable', Rule::in(array_keys(LeaveRequest::SESSIONS))],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'reason' => ['required', 'string', 'max:1000'],
@@ -95,9 +109,16 @@ class LeaveRequestController extends Controller
             'reason.required' => 'Vui lòng nhập lý do xin nghỉ phép.',
         ]);
 
-        $start = Carbon::parse($validated['start_date']);
-        $end = Carbon::parse($validated['end_date']);
-        $validated['total_days'] = $start->diffInDays($end) + 1;
+        $session = $validated['leave_session'] ?? 'full_day';
+        $validated['leave_session'] = $session;
+        if (in_array($session, ['morning', 'afternoon'], true)) {
+            $validated['end_date'] = $validated['start_date'];
+            $validated['total_days'] = 0.5;
+        } else {
+            $start = Carbon::parse($validated['start_date']);
+            $end = Carbon::parse($validated['end_date']);
+            $validated['total_days'] = $start->diffInDays($end) + 1;
+        }
 
         LeaveRequest::create($validated);
 
@@ -119,6 +140,7 @@ class LeaveRequestController extends Controller
         $validated = $request->validate([
             'employee_id' => ['required', 'exists:employees,id'],
             'leave_type' => ['required', 'string', 'max:100'],
+            'leave_session' => ['nullable', Rule::in(array_keys(LeaveRequest::SESSIONS))],
             'start_date' => ['required', 'date'],
             'end_date' => ['required', 'date', 'after_or_equal:start_date'],
             'reason' => ['required', 'string', 'max:1000'],
@@ -133,9 +155,16 @@ class LeaveRequestController extends Controller
             'reason.required' => 'Vui lòng nhập lý do xin nghỉ phép.',
         ]);
 
-        $start = Carbon::parse($validated['start_date']);
-        $end = Carbon::parse($validated['end_date']);
-        $validated['total_days'] = $start->diffInDays($end) + 1;
+        $session = $validated['leave_session'] ?? 'full_day';
+        $validated['leave_session'] = $session;
+        if (in_array($session, ['morning', 'afternoon'], true)) {
+            $validated['end_date'] = $validated['start_date'];
+            $validated['total_days'] = 0.5;
+        } else {
+            $start = Carbon::parse($validated['start_date']);
+            $end = Carbon::parse($validated['end_date']);
+            $validated['total_days'] = $start->diffInDays($end) + 1;
+        }
 
         $leaveRequest->update($validated);
 
@@ -146,6 +175,12 @@ class LeaveRequestController extends Controller
 
     public function updateStatus(Request $request, LeaveRequest $leaveRequest)
     {
+        $leaveRequest->load('employee');
+        $user = Auth::user();
+        if ($user->isManager() && $leaveRequest->employee?->department_id !== $user->employee?->department_id) {
+            abort(403, 'Trưởng phòng ban chỉ có quyền duyệt đơn nghỉ phép của nhân sự trong phòng mình.');
+        }
+
         $validated = $request->validate([
             'status' => ['required', Rule::in(['approved', 'rejected', 'pending'])],
             'admin_note' => ['nullable', 'string', 'max:1000'],

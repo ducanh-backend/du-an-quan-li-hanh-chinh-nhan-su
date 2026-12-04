@@ -3,10 +3,14 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
+use App\Models\CompanySetting;
+use App\Models\DocumentTemplate;
 use App\Models\Employee;
 use App\Models\OvertimeRequest;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 
 class OvertimeRequestController extends Controller
@@ -17,6 +21,13 @@ class OvertimeRequestController extends Controller
     public function index(Request $request)
     {
         $query = OvertimeRequest::with(['employee.department']);
+        $user = Auth::user();
+
+        // Cô lập dữ liệu cho Trưởng phòng ban (manager): Chỉ thấy tờ trình OT của đúng phòng ban mình!
+        if ($user->isManager()) {
+            $deptId = $user->employee?->department_id;
+            $query->whereHas('employee', fn ($q) => $q->where('department_id', $deptId ?: -1));
+        }
 
         if ($request->filled('keyword')) {
             $keyword = trim($request->keyword);
@@ -120,8 +131,15 @@ class OvertimeRequestController extends Controller
     public function show(OvertimeRequest $overtimeRequest)
     {
         $overtimeRequest->load('employee.department');
+        $user = Auth::user();
+        if ($user->isManager() && $overtimeRequest->employee?->department_id !== $user->employee?->department_id) {
+            abort(403, 'Trưởng phòng ban chỉ có quyền xem Tờ trình OT của nhân sự thuộc phòng ban mình.');
+        }
 
-        return view('admin.overtime_requests.show', compact('overtimeRequest'));
+        $company = CompanySetting::current();
+        $otTemplate = DocumentTemplate::defaultFor('overtime');
+
+        return view('admin.overtime_requests.show', compact('overtimeRequest', 'company', 'otTemplate'));
     }
 
     /**
@@ -129,6 +147,9 @@ class OvertimeRequestController extends Controller
      */
     public function sign(Request $request, OvertimeRequest $overtimeRequest)
     {
+        $overtimeRequest->load('employee.department');
+        $user = Auth::user();
+
         $validated = $request->validate([
             'role' => ['required', Rule::in(['employee', 'manager', 'hr'])],
             'decision' => ['nullable', Rule::in(['approved', 'rejected'])],
@@ -138,6 +159,16 @@ class OvertimeRequestController extends Controller
         ], [
             'signature_data.required' => 'Vui lòng ký vào bảng vẽ chữ ký điện tử trước khi xác nhận.',
         ]);
+
+        // Kiểm soát thẩm quyền ký theo đúng Vai trò RBAC
+        if ($user->isManager()) {
+            if ($overtimeRequest->employee?->department_id !== $user->employee?->department_id) {
+                abort(403, 'Bạn chỉ có quyền ký xác nhận OT cho nhân sự trong phòng ban mình.');
+            }
+            if ($validated['role'] !== 'manager') {
+                abort(403, 'Trưởng phòng ban chỉ có thẩm quyền ký Cấp 1 (Trưởng bộ phận), không được ký thay Phòng Hành chính!');
+            }
+        }
 
         $decision = $validated['decision'] ?? 'approved';
 
@@ -165,6 +196,12 @@ class OvertimeRequestController extends Controller
             ]);
             $msg = 'Phòng Hành chính - Nhân sự đã ký số phê duyệt và đóng dấu đỏ chốt giờ OT thành công!';
         }
+
+        ActivityLog::record(
+            'Tăng ca (OT)',
+            'Ký duyệt Đơn OT',
+            'Đơn OT [' . $overtimeRequest->request_code . '] được ký xác nhận bởi vai trò ' . strtoupper($validated['role']) . ' (' . $decision . ').'
+        );
 
         return redirect()
             ->route('admin.overtime-requests.show', $overtimeRequest->id)

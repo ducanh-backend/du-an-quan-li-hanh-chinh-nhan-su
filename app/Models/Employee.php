@@ -99,6 +99,30 @@ class Employee extends Model
         return $this->hasMany(OvertimeRequest::class, 'employee_id');
     }
 
+    /**
+     * Quan hệ 1-Nhiều: Các nhận xét / đánh giá nội bộ của đồng nghiệp (Y1)
+     */
+    public function comments(): HasMany
+    {
+        return $this->hasMany(EmployeeComment::class, 'employee_id');
+    }
+
+    /**
+     * Quan hệ 1-Nhiều: Các tài sản & thiết bị công ty đang cấp phát cho nhân sự (Hành chính)
+     */
+    public function assets(): HasMany
+    {
+        return $this->hasMany(Asset::class, 'employee_id');
+    }
+
+    /**
+     * Quan hệ 1-Nhiều: Lịch sử Tờ trình Đề xuất Lương / Bổ nhiệm / Chuyển chính
+     */
+    public function hrProposals(): HasMany
+    {
+        return $this->hasMany(HrProposal::class, 'employee_id');
+    }
+
     
     public function getStatusLabelAttribute(): string
     {

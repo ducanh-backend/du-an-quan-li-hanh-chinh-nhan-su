@@ -139,6 +139,23 @@ body.erp-body {
     border-radius: 4px;
 }
 
+/* Nhãn phân nhóm Sidebar chuẩn ERP (HR / Hành chính / Hệ thống) */
+.erp-nav-section-title {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #94a3b8;
+    padding: 12px 16px 6px 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.erp-nav-section-title:first-child {
+    padding-top: 4px;
+}
+
 .erp-nav-group {
     margin-bottom: 4px;
 }
@@ -257,6 +274,7 @@ body.sidebar-collapsed .erp-sidebar {
 body.sidebar-collapsed .erp-brand-text,
 body.sidebar-collapsed .erp-nav-text,
 body.sidebar-collapsed .erp-nav-arrow,
+body.sidebar-collapsed .erp-nav-section-title,
 body.sidebar-collapsed .erp-submenu,
 body.sidebar-collapsed .erp-version-full {
     display: none !important;
@@ -686,6 +704,40 @@ body.sidebar-collapsed .erp-main {
 
 .erp-pagination-wrap nav ul.pagination {
     margin-bottom: 0 !important;
+    gap: 4px;
+}
+
+.erp-pagination-wrap .pagination .page-link {
+    min-width: 28px;
+    height: 28px;
+    padding: 0 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 6px !important;
+    border: 1px solid var(--erp-border);
+    color: #475569;
+    font-size: 0.81rem;
+    font-weight: 600;
+    background-color: #fff;
+    box-shadow: none !important;
+}
+
+.erp-pagination-wrap .pagination .page-item.active .page-link {
+    background-color: var(--erp-blue);
+    border-color: var(--erp-blue);
+    color: #fff;
+}
+
+.erp-pagination-wrap .pagination .page-link:hover {
+    background-color: var(--erp-blue-light);
+    border-color: var(--erp-blue);
+    color: var(--erp-blue);
+}
+
+.erp-pagination-wrap .pagination .page-item.disabled .page-link {
+    background-color: #f8fafc;
+    color: #cbd5e1;
 }
 
 .erp-pagination-wrap nav > div.d-sm-flex {
@@ -935,6 +987,58 @@ body.sidebar-collapsed .erp-main {
     display: block;
 }
 
+/* Thanh tiến độ 4 bước Vòng đời Hợp đồng */
+.erp-stepper {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.erp-step {
+    flex: 1 1 160px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    color: #64748b;
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+
+.erp-step.done {
+    background: #ebf4ff;
+    border-color: #93c5fd;
+    color: #0062B1;
+}
+
+.erp-step-dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #cbd5e1;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    font-weight: 700;
+    flex-shrink: 0;
+}
+
+.erp-step.done .erp-step-dot {
+    background: #0062B1;
+}
+
+.erp-sign-space {
+    min-height: 76px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
 @media print {
     .erp-sidebar,
     .erp-topbar,
@@ -950,7 +1054,22 @@ body.sidebar-collapsed .erp-main {
     }
     .erp-a4-paper {
         box-shadow: none !important;
-        padding: 15px 25px !important;
+        border: none !important;
+        padding: 10px 18px !important;
         max-width: 100% !important;
+    }
+    /* Chế độ in bản giấy A4 chuẩn để 2 bên ký tươi bút bi & đóng dấu mộc đỏ */
+    .erp-signature-box {
+        border: none !important;
+        background: transparent !important;
+        padding: 8px !important;
+        min-height: 165px !important;
+    }
+    .erp-sign-space {
+        min-height: 92px !important;
+    }
+    .erp-sign-row {
+        break-inside: avoid;
+        page-break-inside: avoid;
     }
 }

@@ -1,11 +1,11 @@
 @extends('layouts.admin')
 
-@section('title', 'Danh sách Đơn xin nghỉ phép')
-@section('breadcrumb_parent', 'Quản lý Đơn nghỉ phép')
-@section('breadcrumb_current', 'Danh sách đơn nghỉ phép')
+@section('title', 'Tờ trình Nghỉ phép & Nghỉ buổi')
+@section('breadcrumb_parent', 'Tờ trình & Đề xuất')
+@section('breadcrumb_current', 'Nghỉ phép / Nghỉ buổi')
 
 @section('content')
-<h1 class="erp-page-title">Danh sách đơn xin nghỉ phép & công tác</h1>
+<h1 class="erp-page-title">Danh sách Tờ trình Nghỉ phép & Nghỉ buổi</h1>
 
 <!-- Thanh Bộ lọc 1 hàng ngang -->
 <form action="{{ route('admin.leave-requests.index') }}" method="GET" class="erp-toolbar">
@@ -64,9 +64,17 @@
                             <span class="fw-semibold text-dark ms-1">{{ $leave->employee->full_name ?? 'Đã xóa' }}</span>
                         </td>
                         <td>{{ $leave->leave_type }}</td>
-                        <td>{{ optional($leave->start_date)->format('d/m/Y') }} &rarr; {{ optional($leave->end_date)->format('d/m/Y') }}</td>
+                        <td>
+                            {{ optional($leave->start_date)->format('d/m/Y') }}
+                            @if($leave->start_date && $leave->end_date && !$leave->start_date->equalTo($leave->end_date))
+                                &rarr; {{ $leave->end_date->format('d/m/Y') }}
+                            @endif
+                            @if(($leave->leave_session ?? 'full_day') !== 'full_day')
+                                <div class="small text-primary fw-semibold">{{ $leave->session_label }}</div>
+                            @endif
+                        </td>
                         <td class="text-center">
-                            <span class="badge bg-light text-dark border">{{ $leave->total_days }} ngày</span>
+                            <span class="badge bg-light text-dark border">{{ $leave->formatted_days }} ngày</span>
                         </td>
                         <td class="text-center">
                             <span class="badge bg-{{ $leave->status_badge }}">{{ $leave->status_label }}</span>

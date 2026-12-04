@@ -12,6 +12,9 @@ document.addEventListener('DOMContentLoaded', () => {
     initDashboardCharts();
     initAutoDismissAlerts();
     initElectronicSignaturePad();
+    initUserEmployeeAutofill();
+    initClientLiveClock();
+    initDocumentTemplateEditor();
 });
 
 function initSidebarToggle() {
@@ -342,4 +345,99 @@ function initElectronicSignaturePad() {
             }
         });
     }
+}
+
+function initUserEmployeeAutofill() {
+    const select = document.getElementById('erpUserEmployeeSelect');
+    const nameInput = document.getElementById('erpUserNameInput');
+    const emailInput = document.getElementById('erpUserEmailInput');
+
+    if (!select || !nameInput || !emailInput) return;
+
+    const fillFields = () => {
+        const option = select.options[select.selectedIndex];
+        if (!option || !option.value) return;
+        if (option.dataset.name) nameInput.value = option.dataset.name;
+        if (option.dataset.email) emailInput.value = option.dataset.email;
+    };
+
+    select.addEventListener('change', fillFields);
+    if (select.value && !nameInput.value) {
+        fillFields();
+    }
+}
+
+function initClientLiveClock() {
+    const clockEl = document.getElementById('wpLiveClock');
+    if (!clockEl) return;
+
+    const tick = () => {
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        clockEl.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    };
+
+    tick();
+    setInterval(tick, 1000);
+}
+
+/**
+ * Trình biên tập Điều khoản Luật động: Thêm/Xóa Điều khoản & Copy biến trộn {{...}}
+ */
+function initDocumentTemplateEditor() {
+    document.querySelectorAll('.erp-add-clause-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const targetSelector = btn.dataset.target;
+            const container = targetSelector ? document.querySelector(targetSelector) : null;
+            if (!container) return;
+
+            const nextIndex = container.querySelectorAll('.erp-clause-item').length + 1;
+            const item = document.createElement('div');
+            item.className = 'border rounded-3 p-3 bg-light erp-clause-item';
+            item.innerHTML = `
+                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                    <input type="text" name="clause_titles[]" value="ĐIỀU ${nextIndex}: "
+                           class="form-control form-control-sm fw-bold text-primary"
+                           placeholder="Nhập tiêu đề Điều khoản..." required>
+                    <button type="button" class="btn btn-sm btn-outline-danger erp-remove-clause-btn" title="Xóa điều khoản này">
+                        <i class="bi bi-trash3"></i>
+                    </button>
+                </div>
+                <textarea name="clause_contents[]" rows="4" class="form-control form-control-sm"
+                          placeholder="Nhập nội dung chi tiết điều khoản (mỗi khoản xuống 1 dòng)..."></textarea>
+            `;
+            container.appendChild(item);
+            item.querySelector('input')?.focus();
+        });
+    });
+
+    document.addEventListener('click', (e) => {
+        const removeBtn = e.target.closest('.erp-remove-clause-btn');
+        if (removeBtn) {
+            const item = removeBtn.closest('.erp-clause-item');
+            const container = item?.parentElement;
+            if (container && container.querySelectorAll('.erp-clause-item').length <= 1) {
+                alert('Văn bản cần có ít nhất 1 điều khoản!');
+                return;
+            }
+            item?.remove();
+            return;
+        }
+
+        const copyBtn = e.target.closest('.erp-copy-token');
+        if (copyBtn) {
+            const token = copyBtn.dataset.token || '';
+            if (token && navigator.clipboard) {
+                navigator.clipboard.writeText(token).then(() => {
+                    const oldHtml = copyBtn.innerHTML;
+                    copyBtn.classList.replace('btn-outline-secondary', 'btn-success');
+                    copyBtn.innerHTML = '<i class="bi bi-check2"></i> Đã copy';
+                    setTimeout(() => {
+                        copyBtn.classList.replace('btn-success', 'btn-outline-secondary');
+                        copyBtn.innerHTML = oldHtml;
+                    }, 900);
+                });
+            }
+        }
+    });
 }

@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\Attendance;
+use App\Models\CompanySetting;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\LeaveRequest;
@@ -75,14 +77,15 @@ class AttendanceController extends Controller
             ->orderBy('employee_code')
             ->get();
 
+        $company = CompanySetting::current();
         $rows = [];
         // Dòng 1: Tiêu đề bảng tổng hợp
         $rows[] = [
-            'BẢNG TỔNG HỢP CHẤM CÔNG NHÂN SỰ THÁNG ' . sprintf('%02d/%d', $month, $year),
+            'BẢNG TỔNG HỢP CHẤM CÔNG NHÂN SỰ THÁNG ' . sprintf('%02d/%d', $month, $year) . ' — ' . mb_strtoupper($company->company_name),
         ];
         // Dòng 2: Thông tin ngày xuất
         $rows[] = [
-            'Ngày xuất báo cáo: ' . now()->format('d/m/Y H:i') . ' — Đơn vị lập: Phòng Hành chính - Nhân sự',
+            'Ngày xuất báo cáo: ' . now()->format('d/m/Y H:i') . ' — Đơn vị lập: ' . $company->hr_department_name,
         ];
         // Dòng 3: Dòng trống
         $rows[] = [];
@@ -135,9 +138,13 @@ class AttendanceController extends Controller
             $unpaidLeaveDays = 0;
 
             foreach ($approvedLeaves as $leave) {
-                $s = Carbon::parse($leave->start_date)->max(Carbon::parse($startOfMonth));
-                $e = Carbon::parse($leave->end_date)->min(Carbon::parse($endOfMonth));
-                $daysInMonth = $s->diffInDays($e) + 1;
+                if (in_array($leave->leave_session ?? 'full_day', ['morning', 'afternoon'], true) || (float) $leave->total_days === 0.5) {
+                    $daysInMonth = 0.5;
+                } else {
+                    $s = Carbon::parse($leave->start_date)->max(Carbon::parse($startOfMonth));
+                    $e = Carbon::parse($leave->end_date)->min(Carbon::parse($endOfMonth));
+                    $daysInMonth = $s->diffInDays($e) + 1;
+                }
 
                 if ($leave->leave_type === 'Nghỉ việc riêng') {
                     $unpaidLeaveDays += $daysInMonth;
@@ -170,6 +177,12 @@ class AttendanceController extends Controller
 
         $fileName = sprintf('Bang_Cham_Cong_Thang_%02d_%d.xlsx', $month, $year);
         $tempFile = $this->generateXlsxFile($rows, sprintf('Thang_%02d_%d', $month, $year));
+
+        ActivityLog::record(
+            'Chấm công',
+            'Xuất Excel Bảng công',
+            'Đã xuất file Microsoft Excel chốt công tháng ' . sprintf('%02d/%d', $month, $year) . ' (' . $employees->count() . ' nhân sự).'
+        );
 
         return response()->download($tempFile, $fileName, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

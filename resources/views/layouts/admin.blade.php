@@ -12,23 +12,43 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <!-- CSS tách riêng trong thư mục css -->
-    <link href="{{ asset('css/admin.css') }}?v=3" rel="stylesheet">
+    <link href="{{ asset('css/admin.css') }}?v=7" rel="stylesheet">
 </head>
 
 <body class="erp-body">
     @php
+        $currentUser = Auth::user();
+        $isDirector = $currentUser && $currentUser->isAdmin();
+        $canManageHr = $currentUser && $currentUser->canManageHr();
+
         $isDeptRoute = request()->routeIs('admin.departments.*');
         $isEmpRoute = request()->routeIs('admin.employees.*');
         $isContractRoute = request()->routeIs('admin.contracts.*');
+        $isVendorContractRoute = request()->routeIs('admin.vendor-contracts.*');
         $isLeaveRoute = request()->routeIs('admin.leave-requests.*');
         $isOtRoute = request()->routeIs('admin.overtime-requests.*');
+        $isProposalRoute = request()->routeIs('admin.hr-proposals.*');
+        $isRequestsHubRoute = $isLeaveRoute || $isOtRoute || $isProposalRoute;
         $isAttendanceRoute = request()->routeIs('admin.attendances.*');
-        $pendingBadgeCount = \App\Models\LeaveRequest::where('status', 'pending')->count();
+        $isAssetRoute = request()->routeIs('admin.assets.*');
+        $isMeetingRoomRoute = request()->routeIs('admin.meeting-rooms.*');
+        $isAnnouncementRoute = request()->routeIs('admin.announcements.*');
+        $isUserRoute = request()->routeIs('admin.users.*');
+        $isTemplateRoute = request()->routeIs('admin.document-templates.*');
+        $isSettingRoute = request()->routeIs('admin.settings.*');
+        $isAuditRoute = request()->routeIs('admin.activity-logs.*');
+
+        $pendingLeaveQuery = \App\Models\LeaveRequest::where('status', 'pending');
+        if ($currentUser && $currentUser->isManager()) {
+            $mgrDeptId = $currentUser->employee?->department_id ?: -1;
+            $pendingLeaveQuery->whereHas('employee', fn ($q) => $q->where('department_id', $mgrDeptId));
+        }
+        $pendingBadgeCount = $pendingLeaveQuery->count();
     @endphp
 
     
     <aside class="erp-sidebar">
-        <div>
+        <div class="d-flex flex-column flex-grow-1 overflow-hidden">
             
             <div class="erp-sidebar-header">
                 <a href="{{ route('admin.dashboard') }}" class="erp-brand">
@@ -45,8 +65,10 @@
                 </button>
             </div>
 
-            <!-- Danh sách Menu Đa cấp Cấp 1 rõ ràng -->
+            <!-- Danh sách Menu Chia 3 Khối Chuẩn Doanh Nghiệp (HR - ADMIN - SYSTEM) -->
             <div class="erp-nav-container">
+                <div class="erp-nav-section-title">Quản trị Nhân sự (HR)</div>
+
                 <!-- 1. Tổng quan -->
                 <div class="erp-nav-group">
                     <a href="{{ route('admin.dashboard') }}"
@@ -58,159 +80,306 @@
                     </a>
                 </div>
 
-                <!-- 2. Quản trị Phòng ban -->
-                <div class="erp-nav-group {{ $isDeptRoute ? 'open' : '' }}">
-                    <button type="button" class="erp-nav-parent {{ $isDeptRoute ? 'active' : '' }}">
-                        <span class="erp-nav-label">
-                            <i class="bi bi-diagram-3-fill erp-nav-icon"></i>
-                            <span class="erp-nav-text">Quản trị Phòng ban</span>
-                        </span>
-                        <i class="bi bi-chevron-down erp-nav-arrow"></i>
-                    </button>
-                    <ul class="erp-submenu">
-                        <li>
-                            <a href="{{ route('admin.departments.index') }}"
-                                class="erp-submenu-link {{ request()->routeIs('admin.departments.index') ? 'active' : '' }}">
-                                <span>Danh sách phòng ban</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="{{ route('admin.departments.create') }}"
-                                class="erp-submenu-link {{ request()->routeIs('admin.departments.create') ? 'active' : '' }}">
-                                <span>Thêm phòng ban mới</span>
-                            </a>
-                        </li>
-                    </ul>
-                </div>
+                @if($canManageHr)
+                    <!-- 2. Quản trị Phòng ban -->
+                    <div class="erp-nav-group {{ $isDeptRoute ? 'open' : '' }}">
+                        <button type="button" class="erp-nav-parent {{ $isDeptRoute ? 'active' : '' }}">
+                            <span class="erp-nav-label">
+                                <i class="bi bi-diagram-3-fill erp-nav-icon"></i>
+                                <span class="erp-nav-text">Quản trị Phòng ban</span>
+                            </span>
+                            <i class="bi bi-chevron-down erp-nav-arrow"></i>
+                        </button>
+                        <ul class="erp-submenu">
+                            <li>
+                                <a href="{{ route('admin.departments.index') }}"
+                                    class="erp-submenu-link {{ request()->routeIs('admin.departments.index') ? 'active' : '' }}">
+                                    <span>Danh sách phòng ban</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{{ route('admin.departments.create') }}"
+                                    class="erp-submenu-link {{ request()->routeIs('admin.departments.create') ? 'active' : '' }}">
+                                    <span>Thêm phòng ban mới</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
 
-                <!-- 3. Quản lý Hồ sơ Nhân sự -->
-                <div class="erp-nav-group {{ $isEmpRoute ? 'open' : '' }}">
-                    <button type="button" class="erp-nav-parent {{ $isEmpRoute ? 'active' : '' }}">
-                        <span class="erp-nav-label">
-                            <i class="bi bi-people-fill erp-nav-icon"></i>
-                            <span class="erp-nav-text">Quản lý Hồ sơ Nhân sự</span>
-                        </span>
-                        <i class="bi bi-chevron-down erp-nav-arrow"></i>
-                    </button>
-                    <ul class="erp-submenu">
-                        <li>
-                            <a href="{{ route('admin.employees.index') }}"
-                                class="erp-submenu-link {{ request()->routeIs('admin.employees.index') && !request('status') ? 'active' : '' }}">
-                                <span>Danh sách nhân sự</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="{{ route('admin.employees.create') }}"
-                                class="erp-submenu-link {{ request()->routeIs('admin.employees.create') ? 'active' : '' }}">
-                                <span>Tiếp nhận hồ sơ mới</span>
-                            </a>
-                        </li>
-                    </ul>
-                </div>
+                    <!-- 3. Quản lý Hồ sơ Nhân sự -->
+                    <div class="erp-nav-group {{ $isEmpRoute ? 'open' : '' }}">
+                        <button type="button" class="erp-nav-parent {{ $isEmpRoute ? 'active' : '' }}">
+                            <span class="erp-nav-label">
+                                <i class="bi bi-people-fill erp-nav-icon"></i>
+                                <span class="erp-nav-text">Quản lý Hồ sơ Nhân sự</span>
+                            </span>
+                            <i class="bi bi-chevron-down erp-nav-arrow"></i>
+                        </button>
+                        <ul class="erp-submenu">
+                            <li>
+                                <a href="{{ route('admin.employees.index') }}"
+                                    class="erp-submenu-link {{ request()->routeIs('admin.employees.index') && !request('status') ? 'active' : '' }}">
+                                    <span>Danh sách nhân sự</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{{ route('admin.employees.create') }}"
+                                    class="erp-submenu-link {{ request()->routeIs('admin.employees.create') ? 'active' : '' }}">
+                                    <span>Tiếp nhận hồ sơ mới</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
 
-                <!-- 4. Quản lý Hợp đồng Lao động -->
-                <div class="erp-nav-group {{ $isContractRoute ? 'open' : '' }}">
-                    <button type="button" class="erp-nav-parent {{ $isContractRoute ? 'active' : '' }}">
-                        <span class="erp-nav-label">
-                            <i class="bi bi-file-earmark-text-fill erp-nav-icon"></i>
-                            <span class="erp-nav-text">Quản lý Hợp đồng</span>
-                        </span>
-                        <i class="bi bi-chevron-down erp-nav-arrow"></i>
-                    </button>
-                    <ul class="erp-submenu">
-                        <li>
-                            <a href="{{ route('admin.contracts.index') }}"
-                                class="erp-submenu-link {{ request()->routeIs('admin.contracts.index') ? 'active' : '' }}">
-                                <span>Danh sách hợp đồng</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="{{ route('admin.contracts.create') }}"
-                                class="erp-submenu-link {{ request()->routeIs('admin.contracts.create') ? 'active' : '' }}">
-                                <span>Ký hợp đồng mới</span>
-                            </a>
-                        </li>
-                    </ul>
-                </div>
+                    <!-- 4. Hợp đồng Lao động & Phụ lục (HR Contracts) -->
+                    <div class="erp-nav-group {{ $isContractRoute ? 'open' : '' }}">
+                        <button type="button" class="erp-nav-parent {{ $isContractRoute ? 'active' : '' }}">
+                            <span class="erp-nav-label">
+                                <i class="bi bi-file-earmark-text-fill erp-nav-icon"></i>
+                                <span class="erp-nav-text">Hợp đồng Lao động (HR)</span>
+                            </span>
+                            <i class="bi bi-chevron-down erp-nav-arrow"></i>
+                        </button>
+                        <ul class="erp-submenu">
+                            <li>
+                                <a href="{{ route('admin.contracts.index') }}"
+                                    class="erp-submenu-link {{ request()->routeIs('admin.contracts.index') ? 'active' : '' }}">
+                                    <span>Danh sách HĐ & Phụ lục</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{{ route('admin.contracts.create') }}"
+                                    class="erp-submenu-link {{ request()->routeIs('admin.contracts.create') ? 'active' : '' }}">
+                                    <span>Soạn hợp đồng mới</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                @endif
 
-                <!-- 5. Quản lý Đơn nghỉ phép -->
-                <div class="erp-nav-group {{ $isLeaveRoute ? 'open' : '' }}">
-                    <button type="button" class="erp-nav-parent {{ $isLeaveRoute ? 'active' : '' }}">
+                <!-- 5. TRUNG TÂM TỜ TRÌNH & ĐỀ XUẤT (Gộp gọn 3 nhánh: Nghỉ phép/Nghỉ buổi • OT • Đề xuất Lương/Bổ nhiệm) -->
+                <div class="erp-nav-group {{ $isRequestsHubRoute ? 'open' : '' }}">
+                    <button type="button" class="erp-nav-parent {{ $isRequestsHubRoute ? 'active' : '' }}">
                         <span class="erp-nav-label">
-                            <i class="bi bi-calendar2-check-fill erp-nav-icon"></i>
-                            <span class="erp-nav-text">Quản lý Đơn nghỉ phép</span>
+                            <i class="bi bi-inboxes-fill erp-nav-icon"></i>
+                            <span class="erp-nav-text">Tờ trình & Đề xuất</span>
                         </span>
                         <i class="bi bi-chevron-down erp-nav-arrow"></i>
                     </button>
                     <ul class="erp-submenu">
                         <li>
                             <a href="{{ route('admin.leave-requests.index') }}"
-                                class="erp-submenu-link {{ request()->routeIs('admin.leave-requests.index') && !request('status') ? 'active' : '' }}">
-                                <span>Danh sách đơn nghỉ phép</span>
+                                class="erp-submenu-link {{ $isLeaveRoute ? 'active' : '' }}">
+                                <span>Nghỉ phép / Nghỉ buổi ({{ $pendingBadgeCount }})</span>
                             </a>
                         </li>
                         <li>
-                            <a href="{{ route('admin.leave-requests.index', ['status' => 'pending']) }}"
-                                class="erp-submenu-link {{ request()->routeIs('admin.leave-requests.index') && request('status') === 'pending' ? 'active' : '' }}">
-                                <span>Đơn chờ duyệt ({{ $pendingBadgeCount }})</span>
+                            <a href="{{ route('admin.overtime-requests.index') }}"
+                                class="erp-submenu-link {{ $isOtRoute ? 'active' : '' }}">
+                                <span>Làm thêm giờ (OT)</span>
                             </a>
                         </li>
                         <li>
-                            <a href="{{ route('admin.leave-requests.create') }}"
-                                class="erp-submenu-link {{ request()->routeIs('admin.leave-requests.create') ? 'active' : '' }}">
-                                <span>Lập đơn nghỉ phép</span>
+                            <a href="{{ route('admin.hr-proposals.index') }}"
+                                class="erp-submenu-link {{ $isProposalRoute ? 'active' : '' }}">
+                                <span>Đề xuất Lương & Bổ nhiệm</span>
                             </a>
                         </li>
                     </ul>
                 </div>
 
-                <!-- 6. Quản lý Đơn tăng ca / OT Điện tử -->
-                <div class="erp-nav-group {{ $isOtRoute ? 'open' : '' }}">
-                    <button type="button" class="erp-nav-parent {{ $isOtRoute ? 'active' : '' }}">
-                        <span class="erp-nav-label">
-                            <i class="bi bi-stopwatch-fill erp-nav-icon"></i>
-                            <span class="erp-nav-text">Quản lý Đơn tăng ca (OT)</span>
-                        </span>
-                        <i class="bi bi-chevron-down erp-nav-arrow"></i>
-                    </button>
-                    <ul class="erp-submenu">
-                        <li>
-                            <a href="{{ route('admin.overtime-requests.index') }}" class="erp-submenu-link {{ request()->routeIs('admin.overtime-requests.index') ? 'active' : '' }}">
-                                <span>Danh sách tờ trình OT</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="{{ route('admin.overtime-requests.create') }}" class="erp-submenu-link {{ request()->routeIs('admin.overtime-requests.create') ? 'active' : '' }}">
-                                <span>Trình đơn đăng ký OT</span>
-                            </a>
-                        </li>
-                    </ul>
-                </div>
+                @if($canManageHr)
+                    <!-- 7. Theo dõi Bảng Chấm công -->
+                    <div class="erp-nav-group {{ $isAttendanceRoute ? 'open' : '' }}">
+                        <button type="button" class="erp-nav-parent {{ $isAttendanceRoute ? 'active' : '' }}">
+                            <span class="erp-nav-label">
+                                <i class="bi bi-clock-history erp-nav-icon"></i>
+                                <span class="erp-nav-text">Theo dõi Chấm công</span>
+                            </span>
+                            <i class="bi bi-chevron-down erp-nav-arrow"></i>
+                        </button>
+                        <ul class="erp-submenu">
+                            <li>
+                                <a href="{{ route('admin.attendances.index') }}"
+                                    class="erp-submenu-link {{ request()->routeIs('admin.attendances.index') ? 'active' : '' }}">
+                                    <span>Bảng công hàng ngày</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{{ route('admin.attendances.create') }}"
+                                    class="erp-submenu-link {{ request()->routeIs('admin.attendances.create') ? 'active' : '' }}">
+                                    <span>Bổ sung / Điều chỉnh công</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
 
-                <!-- 7. Theo dõi Bảng Chấm công -->
-                <div class="erp-nav-group {{ $isAttendanceRoute ? 'open' : '' }}">
-                    <button type="button" class="erp-nav-parent {{ $isAttendanceRoute ? 'active' : '' }}">
-                        <span class="erp-nav-label">
-                            <i class="bi bi-clock-history erp-nav-icon"></i>
-                            <span class="erp-nav-text">Theo dõi Chấm công</span>
-                        </span>
-                        <i class="bi bi-chevron-down erp-nav-arrow"></i>
-                    </button>
-                    <ul class="erp-submenu">
-                        <li>
-                            <a href="{{ route('admin.attendances.index') }}"
-                                class="erp-submenu-link {{ request()->routeIs('admin.attendances.index') ? 'active' : '' }}">
-                                <span>Bảng công hàng ngày</span>
-                            </a>
-                        </li>
-                        <li>
-                            <a href="{{ route('admin.attendances.create') }}"
-                                class="erp-submenu-link {{ request()->routeIs('admin.attendances.create') ? 'active' : '' }}">
-                                <span>Bổ sung / Điều chỉnh công</span>
-                            </a>
-                        </li>
-                    </ul>
-                </div>
+                    <!-- KHỐI 2: HÀNH CHÍNH VĂN PHÒNG (ADMINISTRATION) -->
+                    <div class="erp-nav-section-title">Hành chính Văn phòng</div>
+
+                    <!-- 8. Hợp đồng Hành chính & Nhà cung cấp (Admin Contracts) -->
+                    <div class="erp-nav-group {{ $isVendorContractRoute ? 'open' : '' }}">
+                        <button type="button" class="erp-nav-parent {{ $isVendorContractRoute ? 'active' : '' }}">
+                            <span class="erp-nav-label">
+                                <i class="bi bi-building-check erp-nav-icon"></i>
+                                <span class="erp-nav-text">Hợp đồng Hành chính</span>
+                            </span>
+                            <i class="bi bi-chevron-down erp-nav-arrow"></i>
+                        </button>
+                        <ul class="erp-submenu">
+                            <li>
+                                <a href="{{ route('admin.vendor-contracts.index') }}"
+                                    class="erp-submenu-link {{ request()->routeIs('admin.vendor-contracts.index') ? 'active' : '' }}">
+                                    <span>Danh sách HĐ Nhà cung cấp</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{{ route('admin.vendor-contracts.create') }}"
+                                    class="erp-submenu-link {{ request()->routeIs('admin.vendor-contracts.create') ? 'active' : '' }}">
+                                    <span>Lập HĐ Hành chính mới</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- 9. Quản lý Tài sản & Thiết bị -->
+                    <div class="erp-nav-group {{ $isAssetRoute ? 'open' : '' }}">
+                        <button type="button" class="erp-nav-parent {{ $isAssetRoute ? 'active' : '' }}">
+                            <span class="erp-nav-label">
+                                <i class="bi bi-laptop-fill erp-nav-icon"></i>
+                                <span class="erp-nav-text">Tài sản & Thiết bị</span>
+                            </span>
+                            <i class="bi bi-chevron-down erp-nav-arrow"></i>
+                        </button>
+                        <ul class="erp-submenu">
+                            <li>
+                                <a href="{{ route('admin.assets.index') }}"
+                                    class="erp-submenu-link {{ request()->routeIs('admin.assets.index') ? 'active' : '' }}">
+                                    <span>Kho & Cấp phát thiết bị</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{{ route('admin.assets.create') }}"
+                                    class="erp-submenu-link {{ request()->routeIs('admin.assets.create') ? 'active' : '' }}">
+                                    <span>Nhập thiết bị mới</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- 10. Quản lý Phòng họp & Đặt lịch -->
+                    <div class="erp-nav-group {{ $isMeetingRoomRoute ? 'open' : '' }}">
+                        <button type="button" class="erp-nav-parent {{ $isMeetingRoomRoute ? 'active' : '' }}">
+                            <span class="erp-nav-label">
+                                <i class="bi bi-door-open-fill erp-nav-icon"></i>
+                                <span class="erp-nav-text">Phòng họp & Đặt lịch</span>
+                            </span>
+                            <i class="bi bi-chevron-down erp-nav-arrow"></i>
+                        </button>
+                        <ul class="erp-submenu">
+                            <li>
+                                <a href="{{ route('admin.meeting-rooms.index') }}"
+                                    class="erp-submenu-link {{ request()->routeIs('admin.meeting-rooms.index') ? 'active' : '' }}">
+                                    <span>Danh mục & Lịch phòng họp</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{{ route('admin.meeting-rooms.create') }}"
+                                    class="erp-submenu-link {{ request()->routeIs('admin.meeting-rooms.create') ? 'active' : '' }}">
+                                    <span>Thêm phòng họp mới</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- 11. Quản lý Hoạt động & Thông báo Công ty -->
+                    <div class="erp-nav-group {{ $isAnnouncementRoute ? 'open' : '' }}">
+                        <button type="button" class="erp-nav-parent {{ $isAnnouncementRoute ? 'active' : '' }}">
+                            <span class="erp-nav-label">
+                                <i class="bi bi-megaphone-fill erp-nav-icon"></i>
+                                <span class="erp-nav-text">Hoạt động & Thông báo</span>
+                            </span>
+                            <i class="bi bi-chevron-down erp-nav-arrow"></i>
+                        </button>
+                        <ul class="erp-submenu">
+                            <li>
+                                <a href="{{ route('admin.announcements.index') }}"
+                                    class="erp-submenu-link {{ request()->routeIs('admin.announcements.index') ? 'active' : '' }}">
+                                    <span>Danh sách bản tin</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{{ route('admin.announcements.create') }}"
+                                    class="erp-submenu-link {{ request()->routeIs('admin.announcements.create') ? 'active' : '' }}">
+                                    <span>Đăng hoạt động mới</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                @endif
+
+                @if($isDirector)
+                    <!-- KHỐI 3: HỆ THỐNG & BẢO MẬT (CHỈ GIÁM ĐỐC / admin) -->
+                    <div class="erp-nav-section-title">Hệ thống & Bảo mật</div>
+
+                    <!-- 12. Quản lý Tài khoản & Phân quyền -->
+                    <div class="erp-nav-group {{ $isUserRoute ? 'open' : '' }}">
+                        <button type="button" class="erp-nav-parent {{ $isUserRoute ? 'active' : '' }}">
+                            <span class="erp-nav-label">
+                                <i class="bi bi-person-lock erp-nav-icon"></i>
+                                <span class="erp-nav-text">Quản lý Tài khoản</span>
+                            </span>
+                            <i class="bi bi-chevron-down erp-nav-arrow"></i>
+                        </button>
+                        <ul class="erp-submenu">
+                            <li>
+                                <a href="{{ route('admin.users.index') }}"
+                                    class="erp-submenu-link {{ request()->routeIs('admin.users.index') ? 'active' : '' }}">
+                                    <span>Danh sách tài khoản</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{{ route('admin.users.create') }}"
+                                    class="erp-submenu-link {{ request()->routeIs('admin.users.create') ? 'active' : '' }}">
+                                    <span>Cấp tài khoản mới</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <!-- 13. Mẫu Hợp đồng & Luật Lao động -->
+                    <div class="erp-nav-group">
+                        <a href="{{ route('admin.document-templates.index') }}"
+                            class="erp-nav-item {{ $isTemplateRoute ? 'active' : '' }}">
+                            <span class="erp-nav-label">
+                                <i class="bi bi-journal-bookmark-fill erp-nav-icon"></i>
+                                <span class="erp-nav-text">Mẫu Hợp đồng & Luật</span>
+                            </span>
+                        </a>
+                    </div>
+
+                    <!-- 14. Cấu hình Doanh nghiệp (Bên A) -->
+                    <div class="erp-nav-group">
+                        <a href="{{ route('admin.settings.edit') }}"
+                            class="erp-nav-item {{ $isSettingRoute ? 'active' : '' }}">
+                            <span class="erp-nav-label">
+                                <i class="bi bi-building-gear erp-nav-icon"></i>
+                                <span class="erp-nav-text">Cấu hình Doanh nghiệp</span>
+                            </span>
+                        </a>
+                    </div>
+
+                    <!-- 15. Nhật ký Hoạt động (Audit Log) -->
+                    <div class="erp-nav-group">
+                        <a href="{{ route('admin.activity-logs.index') }}"
+                            class="erp-nav-item {{ $isAuditRoute ? 'active' : '' }}">
+                            <span class="erp-nav-label">
+                                <i class="bi bi-shield-check erp-nav-icon"></i>
+                                <span class="erp-nav-text">Nhật ký Hoạt động</span>
+                            </span>
+                        </a>
+                    </div>
+                @endif
             </div>
         </div>
 
@@ -239,10 +408,37 @@
             </ul>
 
             <div class="erp-topbar-actions">
-                <span class="small text-muted fw-medium d-none d-md-inline">Quản trị viên Phòng Hành chính</span>
-                <a href="{{ route('admin.dashboard') }}" class="erp-user-avatar" title="Quản trị viên Phòng Hành chính">
-                    A
+                <a href="{{ route('client.home') }}" class="erp-btn-detail" title="Xem giao diện Cổng Nhân viên (FrontEnd)">
+                    <i class="bi bi-globe2 me-1"></i> Cổng Nhân viên
                 </a>
+                <div class="dropdown">
+                    <button type="button" class="btn btn-link text-decoration-none p-0 d-flex align-items-center gap-2" data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="small text-dark fw-semibold d-none d-md-inline">{{ Auth::user()->name ?? 'Quản trị viên HCNS' }}</span>
+                        <span class="erp-user-avatar">
+                            {{ mb_strtoupper(mb_substr(Auth::user()->name ?? 'A', 0, 1)) }}
+                        </span>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0">
+                        <li class="px-3 py-2 border-bottom">
+                            <div class="fw-bold small text-dark">{{ Auth::user()->name ?? 'Admin' }}</div>
+                            <div class="small text-muted">{{ Auth::user()->email ?? 'admin@hr.vn' }}</div>
+                        </li>
+                        <li>
+                            <a class="dropdown-item small py-2" href="{{ route('client.home') }}">
+                                <i class="bi bi-house-door text-primary me-2"></i>Trang chủ FrontEnd (Y1)
+                            </a>
+                        </li>
+                        <li><hr class="dropdown-divider my-1"></li>
+                        <li>
+                            <form action="{{ route('logout') }}" method="POST">
+                                @csrf
+                                <button type="submit" class="dropdown-item small py-2 text-danger fw-semibold">
+                                    <i class="bi bi-box-arrow-right me-2"></i>Đăng xuất
+                                </button>
+                            </form>
+                        </li>
+                    </ul>
+                </div>
             </div>
         </header>
 
@@ -253,6 +449,15 @@
                     role="alert">
                     <i class="bi bi-check-circle-fill me-2"></i>
                     <div>{{ session('success') }}</div>
+                    <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Đóng"></button>
+                </div>
+            @endif
+
+            @if(session('warning'))
+                <div class="alert alert-warning alert-dismissible fade show d-flex align-items-start py-2 px-3 mb-3 border-warning"
+                    role="alert">
+                    <i class="bi bi-exclamation-octagon-fill me-2 mt-1"></i>
+                    <div class="fw-medium">{{ session('warning') }}</div>
                     <button type="button" class="btn-close py-2" data-bs-dismiss="alert" aria-label="Đóng"></button>
                 </div>
             @endif
@@ -273,7 +478,7 @@
     <!-- Thư viện Bootstrap JS, Chart.js & File JS riêng -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-    <script src="{{ asset('js/admin.js') }}?v=3"></script>
+    <script src="{{ asset('js/admin.js') }}?v=6"></script>
 </body>
 
 </html>

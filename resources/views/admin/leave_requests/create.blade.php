@@ -32,7 +32,7 @@
                 @enderror
             </div>
 
-            <div class="col-md-6">
+            <div class="col-md-4">
                 <label class="form-label fw-semibold">Hình thức / Loại nghỉ phép <span class="text-danger">*</span></label>
                 <select name="leave_type" class="form-select @error('leave_type') is-invalid @enderror" required>
                     @foreach(\App\Models\LeaveRequest::LEAVE_TYPES as $value => $text)
@@ -44,7 +44,16 @@
                 @enderror
             </div>
 
-            <div class="col-md-6">
+            <div class="col-md-4">
+                <label class="form-label fw-semibold">Ca / Buổi nghỉ <span class="text-danger">*</span></label>
+                <select name="leave_session" class="form-select">
+                    @foreach(\App\Models\LeaveRequest::SESSIONS as $sKey => $sLabel)
+                        <option value="{{ $sKey }}" {{ old('leave_session', 'full_day') === $sKey ? 'selected' : '' }}>{{ $sLabel }}</option>
+                    @endforeach
+                </select>
+            </div>
+
+            <div class="col-md-4">
                 <label class="form-label fw-semibold">Trạng thái xử lý <span class="text-danger">*</span></label>
                 <select name="status" class="form-select @error('status') is-invalid @enderror">
                     @foreach(\App\Models\LeaveRequest::STATUS_LABELS as $key => $label)

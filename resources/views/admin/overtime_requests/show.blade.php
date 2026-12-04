@@ -28,13 +28,26 @@
 <!-- KHUNG TỜ GIẤY A4 TỜ TRÌNH & PHIẾU ĐĂNG KÝ LÀM THÊM GIỜ (FULL 5 MỤC HÀNH CHÍNH) -->
 <div class="erp-edoc-wrapper">
     <div class="erp-a4-paper">
-        @php $emp = $overtimeRequest->employee; @endphp
+        @php
+            $emp = $overtimeRequest->employee;
+            $company = $company ?? \App\Models\CompanySetting::current();
+            $otTemplate = $otTemplate ?? \App\Models\DocumentTemplate::defaultFor('overtime');
+            $otVars = [
+                '{{TEN_CONG_TY}}' => $company->company_name,
+                '{{PHONG_HCNS}}' => $company->hr_department_name,
+                '{{HO_TEN_NLD}}' => $emp->full_name ?? '---',
+                '{{PHONG_BAN}}' => $emp->department->name ?? '---',
+            ];
+            $otSubtitle = \App\Models\DocumentTemplate::renderText($otTemplate->subtitle ?: '(Bản điện tử trình ký 2 cấp)', $otVars);
+            $otLegalLines = \App\Models\DocumentTemplate::parseLines($otTemplate->legal_basis, $otVars);
+            $otClauses = is_array($otTemplate->clauses) ? $otTemplate->clauses : [];
+        @endphp
 
         <!-- Quốc hiệu & Tiêu ngữ -->
         <div class="erp-a4-header">
             <div class="text-center" style="width: 44%;">
-                <div class="fw-bold text-uppercase">CÔNG TY CỔ PHẦN DOANH NGHIỆP HR</div>
-                <div class="fw-semibold">PHÒNG HÀNH CHÍNH - NHÂN SỰ</div>
+                <div class="fw-bold text-uppercase">{{ $company->company_name }}</div>
+                <div class="fw-semibold text-uppercase">{{ $company->hr_department_name }}</div>
                 <hr class="my-1 mx-auto" style="width: 120px; border-top: 1.5px solid #000;">
                 <div class="small mt-1">Số hiệu: <strong>{{ $overtimeRequest->request_code }}/TTr-OT</strong></div>
             </div>
@@ -43,7 +56,7 @@
                 <div class="fw-bold">Độc lập - Tự do - Hạnh phúc</div>
                 <hr class="my-1 mx-auto" style="width: 160px; border-top: 1.5px solid #000;">
                 <div class="small fst-italic mt-1">
-                    Hà Nội, ngày {{ optional($overtimeRequest->ot_date)->format('d') ?? date('d') }}
+                    {{ $company->city ?: 'Hà Nội' }}, ngày {{ optional($overtimeRequest->ot_date)->format('d') ?? date('d') }}
                     tháng {{ optional($overtimeRequest->ot_date)->format('m') ?? date('m') }}
                     năm {{ optional($overtimeRequest->ot_date)->format('Y') ?? date('Y') }}
                 </div>
@@ -52,13 +65,21 @@
 
         <!-- Tiêu đề Tờ trình -->
         <div class="erp-a4-title">TỜ TRÌNH & PHIẾU ĐĂNG KÝ LÀM THÊM GIỜ (OVERTIME)</div>
-        <div class="erp-a4-subtitle">(Bản điện tử trình ký 2 cấp: Trưởng bộ phận chuyên môn & Phòng Hành chính - Nhân sự)</div>
+        <div class="erp-a4-subtitle">{{ $otSubtitle }}</div>
+
+        @if(!empty($otLegalLines))
+            <div class="fst-italic small mb-2">
+                @foreach($otLegalLines as $line)
+                    <div>{{ $line }}</div>
+                @endforeach
+            </div>
+        @endif
 
         <!-- Kính gửi -->
         <div class="mb-3 ps-3">
             <div><strong>Kính gửi:</strong></div>
-            <div class="ps-4">- Ban Giám đốc Công ty Cổ phần Doanh nghiệp HR;</div>
-            <div class="ps-4">- Phòng Hành chính - Nhân sự;</div>
+            <div class="ps-4">- Ban Giám đốc {{ $company->company_name }};</div>
+            <div class="ps-4">- {{ $company->hr_department_name }};</div>
             <div class="ps-4">- Trưởng bộ phận: <strong>{{ $emp->department->name ?? 'Bộ phận chuyên môn' }}</strong>.</div>
         </div>
 
@@ -114,10 +135,17 @@
             </tfoot>
         </table>
 
-        <!-- MỤC IV: CAM KẾT CỦA NGƯỜI LAO ĐỘNG & TRƯỞNG BỘ PHẬN -->
-        <div class="erp-a4-section-title">IV. CAM KẾT CỦA NGƯỜI LAO ĐỘNG & ĐÁNH GIÁ CỦA TRƯỞNG BỘ PHẬN</div>
-        <div>1. Người lao động cam kết làm việc đúng khung giờ đã đăng ký, tuân thủ quy định an toàn lao động và hoàn thành 100% khối lượng công việc ghi tại Mục III.</div>
-        <div>2. Trưởng bộ phận chuyên môn chịu trách nhiệm phân công, giám sát thực tế và nghiệm thu kết quả công việc làm thêm giờ của nhân sự trực thuộc.</div>
+        <!-- MỤC IV: CAM KẾT & ĐIỀU KHOẢN TỪ MẪU TỜ TRÌNH OT ĐỘNG -->
+        @forelse($otClauses as $clause)
+            <div class="erp-a4-section-title">{{ \App\Models\DocumentTemplate::renderText($clause['title'] ?? '', $otVars) }}</div>
+            @foreach(\App\Models\DocumentTemplate::parseLines($clause['content'] ?? '', $otVars) as $cLine)
+                <div class="mb-1">{{ $cLine }}</div>
+            @endforeach
+        @empty
+            <div class="erp-a4-section-title">IV. CAM KẾT CỦA NGƯỜI LAO ĐỘNG & ĐÁNH GIÁ CỦA TRƯỞNG BỘ PHẬN</div>
+            <div>1. Người lao động cam kết làm việc đúng khung giờ đã đăng ký và hoàn thành 100% khối lượng công việc ghi tại Mục III.</div>
+            <div>2. Trưởng bộ phận chuyên môn chịu trách nhiệm giám sát và nghiệm thu kết quả làm thêm giờ của nhân sự trực thuộc.</div>
+        @endforelse
 
         <!-- MỤC V: Ý KIẾN THẨM ĐỊNH CỦA PHÒNG HÀNH CHÍNH - NHÂN SỰ -->
         <div class="erp-a4-section-title">V. Ý KIẾN THẨM ĐỊNH & PHÊ DUYỆT CỦA PHÒNG HÀNH CHÍNH - NHÂN SỰ</div>
@@ -222,7 +250,7 @@
 
                     @if($overtimeRequest->hr_status === 'approved')
                         <div class="erp-red-stamp" style="width: 98px; height: 98px; top: 44px; right: 10px;">
-                            <span>PHÒNG HCNS</span>
+                            <span>{{ mb_strtoupper($company->company_short_name) }}</span>
                             <span style="font-size: 0.68rem; margin: 2px 0;">★ ĐÃ DUYỆT ★</span>
                             <span>CHỐT CÔNG OT</span>
                         </div>

@@ -270,7 +270,7 @@ class EmployeeController extends Controller
             $contractCode = 'HD-' . $startDate->format('Y') . '-' . str_pad((string) $nextNumber, 3, '0', STR_PAD_LEFT);
         }
 
-        $contractStatus = $employee->status === 'resigned' ? 'terminated' : 'active';
+        $contractStatus = $employee->status === 'resigned' ? 'terminated' : 'draft';
 
         return Contract::create([
             'employee_id' => $employee->id,
@@ -280,8 +280,9 @@ class EmployeeController extends Controller
             'start_date' => $startDate->toDateString(),
             'end_date' => $endDate ? $endDate->toDateString() : null,
             'status' => $contractStatus,
+            'signing_method' => 'paper',
             'terminated_at' => $contractStatus === 'terminated' ? now()->toDateString() : null,
-            'notes' => 'Hợp đồng khởi tạo tự động khi tiếp nhận hồ sơ nhân sự.',
+            'notes' => 'Bản nháp hợp đồng khởi tạo tự động khi tiếp nhận hồ sơ nhân sự. Vui lòng in bản giấy ký tươi hoặc gửi ký điện tử.',
         ]);
     }
 }

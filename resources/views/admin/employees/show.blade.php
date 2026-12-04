@@ -89,20 +89,25 @@
             </div>
         </div>
 
-        <!-- Bảng Hợp đồng Lao động của Nhân sự -->
+        <!-- Bảng Hợp đồng Lao động & Quá trình Công tác (Career Timeline) -->
         <div class="erp-table-card mb-3">
             <div class="erp-card-header">
-                <span class="fw-bold text-dark"><i class="bi bi-file-earmark-text text-primary me-2"></i>Hợp đồng Lao động ({{ $employee->contracts->count() }})</span>
-                <a href="{{ route('admin.contracts.create', ['employee_id' => $employee->id]) }}" class="erp-btn-search py-1 px-3">
-                    <i class="bi bi-plus-lg"></i> Ký hợp đồng
-                </a>
+                <span class="fw-bold text-dark"><i class="bi bi-graph-up-arrow text-primary me-2"></i>Quá trình Công tác, Thăng tiến & Hợp đồng ({{ $employee->contracts->count() }})</span>
+                <div class="d-flex gap-2">
+                    <a href="{{ route('admin.hr-proposals.create', ['employee_id' => $employee->id]) }}" class="erp-btn-detail">
+                        <i class="bi bi-file-earmark-arrow-up me-1"></i>Đề xuất Lương / Bổ nhiệm
+                    </a>
+                    <a href="{{ route('admin.contracts.create', ['employee_id' => $employee->id]) }}" class="erp-btn-search py-1 px-3">
+                        <i class="bi bi-plus-lg"></i> Soạn HĐ / Phụ lục
+                    </a>
+                </div>
             </div>
             <div class="table-responsive">
                 <table class="erp-table">
                     <thead>
                         <tr>
-                            <th class="ps-3">Số HĐ</th>
-                            <th>Loại hợp đồng</th>
+                            <th class="ps-3">Số HĐ / Phụ lục</th>
+                            <th>Loại văn bản & Chức danh</th>
                             <th>Mức lương</th>
                             <th>Hiệu lực</th>
                             <th>Trạng thái</th>
@@ -113,8 +118,13 @@
                         @forelse($employee->contracts as $contract)
                             <tr>
                                 <td class="ps-3 fw-bold text-primary">{{ $contract->contract_code }}</td>
-                                <td>{{ $contract->contract_type }}</td>
-                                <td class="fw-semibold">{{ $contract->formatted_salary }}</td>
+                                <td>
+                                    <div class="fw-semibold text-dark">{{ $contract->contract_type }}</div>
+                                    @if($contract->position_title)
+                                        <div class="small text-primary">Vị trí: {{ $contract->position_title }}</div>
+                                    @endif
+                                </td>
+                                <td class="fw-semibold text-danger">{{ $contract->formatted_salary }}</td>
                                 <td>{{ optional($contract->start_date)->format('d/m/Y') }} &rarr; {{ $contract->end_date ? $contract->end_date->format('d/m/Y') : 'Vô thời hạn' }}</td>
                                 <td><span class="badge bg-{{ $contract->status_badge }}">{{ $contract->status_label }}</span></td>
                                 <td class="text-end pe-3">
